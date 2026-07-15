@@ -90,7 +90,7 @@ private struct SourceSectionView: View {
         case .loading: return .gray
         case .error: return .red
         case .ok(let snapshot):
-            guard let pct = snapshot.quota?.worstPct else { return .gray }
+            guard let pct = snapshot.quota?.fiveHourPct else { return .gray }
             if pct >= 95 { return .red }
             if pct >= 80 { return .orange }
             return .green

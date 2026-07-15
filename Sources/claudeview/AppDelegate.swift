@@ -174,7 +174,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusItemAppearance() {
         guard let button = statusItem.button else { return }
-        let worst = appState.worstPct
+        let worst = appState.worstFiveHourPct
 
         if prefs.showPercentage, let pct = worst {
             button.title = " \(Int(pct.rounded()))%"

@@ -26,7 +26,12 @@ final class AppState: ObservableObject {
         sources[idx].state = state
     }
 
-    var worstPct: Double? {
-        sources.compactMap { $0.state.snapshot?.quota?.worstPct }.max()
+    /// Drives the menu bar badge/color. Uses the 5-hour quota specifically
+    /// (the max across sources) rather than the max across all quota
+    /// dimensions — the 5h window is the one that actually blocks usage,
+    /// unlike context %, which is just a per-session stat that resets on
+    /// every new session and isn't a real "limit".
+    var worstFiveHourPct: Double? {
+        sources.compactMap { $0.state.snapshot?.quota?.fiveHourPct }.max()
     }
 }

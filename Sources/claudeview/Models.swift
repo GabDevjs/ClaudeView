@@ -79,10 +79,3 @@ struct SourceStatus: Identifiable, Equatable {
     var id: UUID { config.id }
 }
 
-/// Highest usage percentage across every quota dimension in a snapshot,
-/// used to pick the menu bar icon's color.
-extension Quota {
-    var worstPct: Double? {
-        [fiveHourPct, sevenDayPct, contextWindowPct].compactMap { $0 }.max()
-    }
-}
