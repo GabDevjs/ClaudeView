@@ -35,8 +35,8 @@ Package.resolved
 *.pkg
 *.ipa
 
-# Compiled binaries
-claudeview
+# Compiled binaries (repo-root only — not Sources/claudeview/)
+/claudeview
 
 # Claude Code local settings
 .claude/settings.local.json

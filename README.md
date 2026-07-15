@@ -13,6 +13,7 @@ A macOS menu bar app that monitors your [Claude Code](https://claude.ai/code) us
 
 - macOS 13 Ventura or later
 - Xcode Command Line Tools (`xcode-select --install`)
+- Python 3 (already present on macOS and virtually every Linux distro) — used by the local/remote status collector, no extra packages needed
 
 ## Setup
 
@@ -26,9 +27,9 @@ make install
 
 `make install` builds the app, signs it ad-hoc, and registers it as a Launch Agent so it starts automatically on login.
 
-### 2. Enable subscription data (optional but recommended)
+### 2. Enable subscription data (required for quota bars)
 
-Active session data (context %) is available immediately. Subscription quota data (5-hour / 7-day limits) requires a Claude Code **statusline hook** that writes to `~/.claude/claudeview_cache.json`.
+Active session / context data is gathered directly by the bundled collector script. Subscription quota data (5-hour / 7-day limits) requires a Claude Code **statusLine hook** that writes to `~/.claude/claudeview_cache.json` — this must be the `statusLine` hook type, not `PostToolUse`; only the statusLine payload carries `rate_limits`/`context_window`/`model` data.
 
 #### 2a. Create the hook script
 
@@ -36,39 +37,59 @@ Active session data (context %) is available immediately. Subscription quota dat
 mkdir -p ~/.claude/hooks
 cat > ~/.claude/hooks/claudeview_statusline.py << 'EOF'
 #!/usr/bin/env python3
-import sys, json, time, pathlib
+import json, sys, time, os
 
-data = json.load(sys.stdin)
-data["updatedAt"] = time.time()
-cache = pathlib.Path.home() / ".claude" / "claudeview_cache.json"
-cache.write_text(json.dumps(data))
+try:
+    data = json.load(sys.stdin)
+except Exception:
+    data = {}
+
+rl = data.get('rate_limits', {})
+five_h = rl.get('five_hour', {})
+seven_d = rl.get('seven_day', {})
+ctx = data.get('context_window', {})
+model = data.get('model', {})
+
+cache = {
+    'model': model.get('id', ''),
+    'modelDisplay': model.get('display_name', ''),
+    'fiveHourPct': five_h.get('used_percentage'),
+    'fiveHourResetsAt': five_h.get('resets_at'),
+    'sevenDayPct': seven_d.get('used_percentage'),
+    'sevenDayResetsAt': seven_d.get('resets_at'),
+    'contextWindowPct': ctx.get('used_percentage'),
+    'updatedAt': time.time(),
+}
+with open(os.path.expanduser('~/.claude/claudeview_cache.json'), 'w') as f:
+    json.dump(cache, f)
+
+parts = []
+if five_h.get('used_percentage') is not None: parts.append(f"5h: {five_h['used_percentage']:.1f}%")
+if seven_d.get('used_percentage') is not None: parts.append(f"7d: {seven_d['used_percentage']:.1f}%")
+if ctx.get('used_percentage') is not None: parts.append(f"ctx: {ctx['used_percentage']:.1f}%")
+print(' | '.join(parts) if parts else 'ClaudeView ativo')
 EOF
 chmod +x ~/.claude/hooks/claudeview_statusline.py
 ```
 
 #### 2b. Register the hook in Claude Code settings
 
-Add the following to `~/.claude/settings.json` (create it if it doesn't exist):
+Add the following to `~/.claude/settings.json` (create it if it doesn't exist). Note the key is `statusLine`, **not** a `hooks.PostToolUse` entry — the latter never receives quota data and is a common misconfiguration:
 
 ```json
 {
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 ~/.claude/hooks/claudeview_statusline.py"
-          }
-        ]
-      }
-    ]
+  "statusLine": {
+    "type": "command",
+    "command": "python3 ~/.claude/hooks/claudeview_statusline.py"
   }
 }
 ```
 
-After the next Claude Code response the subscription panel will populate automatically.
+The cache updates on Claude Code's normal statusline refresh — no need to wait for a full response.
+
+### 3. Track Claude Code usage on a remote machine (e.g. a dev VM/server)
+
+If you also run Claude Code over SSH on another machine, repeat step 2 on that machine, then add its `~/.ssh/config` host alias to ClaudeView's Preferences → "Máquinas remotas (via SSH)". ClaudeView polls it over `ssh <alias>` (must be key-based / passwordless — `ssh <alias>` from a terminal with no prompt) on the same refresh interval as local, so usage from that machine shows up in the menu bar too, even though Claude Code isn't running on this Mac.
 
 ## Makefile reference
 

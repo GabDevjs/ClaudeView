@@ -7,7 +7,12 @@ let package = Package(
     targets: [
         .executableTarget(
             name: "claudeview",
-            path: "Sources/claudeview"
+            path: "Sources/claudeview",
+            resources: [
+                .copy("Resources/collect_status.py"),
+                .copy("Resources/claudecode.svg"),
+                .copy("Resources/claudecode.png"),
+            ]
         )
     ]
 )
